@@ -1,10 +1,7 @@
 import { useSQLiteContext } from "expo-sqlite/next";
-//import { StyleSheet, Button } from "react-native";
 import * as Location from "expo-location";
 import React, { useEffect, useState } from "react";
-//import { Text, View } from "@/components/Themed";
 import { LocationObject } from "expo-location";
-import * as FileSystem from "expo-file-system";
 import {
   useLocationDispatch,
   useLocationState,
@@ -12,6 +9,10 @@ import {
 import { SizableText, XStack, YStack, Button } from "tamagui";
 import { PlayCircle, StopCircle } from "@tamagui/lucide-icons";
 import { dispTimeSpan, chgSpeed } from "@/utils/util";
+
+function isValidTableKey(key: string): boolean {
+  return /^\d{14}$/.test(key);
+}
 
 export default function TabOneScreen() {
   // SQLite Object
@@ -23,21 +24,11 @@ export default function TabOneScreen() {
   const dispatch = useLocationDispatch();
   const curLocation = useLocationState();
 
-  /**
-   * テーブルキーが生成する度に呼び出される処理
-   */
   useEffect(() => {
     async function setup() {
-      // 現在日時のテーブル作成
       await createTable();
-
-      // 位置情報の計測開始
       await getLocationAsync();
     }
-    // データベースの保存場所
-    console.log("FileSystem; " + FileSystem.documentDirectory);
-    console.log("curLocation.tableName; " + curLocation.tableName);
-
     if (curLocation.startFlag && curLocation.tableName !== "") {
       setup();
     }
@@ -58,41 +49,22 @@ export default function TabOneScreen() {
     );
   }
 
-  /**
-   * 走行履歴データテーブルを作成する
-   */
   async function createTable() {
+    if (!isValidTableKey(curLocation.tableName)) {
+      console.error("Invalid table key:", curLocation.tableName);
+      return;
+    }
     try {
-      console.log("--- createTable --- key=" + curLocation.tableName);
-
-      const sql = "CREATE TABLE IF NOT EXISTS dev_table_"
-        .concat("", curLocation.tableName)
-        .concat(
-          "",
-          " (id INTEGER PRIMARY KEY, key TEXT, timestamp TEXT, accuracy TEXT, altitude TEXT, altitudeAccuracy TEXT, heading TEXT, latitude TEXT, longitude TEXT, speed TEXT);"
-        );
-      //console.log("sql＝", sql);
-
-      const result = await db.execAsync(sql);
-
-      console.log("create table success", result);
+      const sql = `CREATE TABLE IF NOT EXISTS dev_table_${curLocation.tableName} (id INTEGER PRIMARY KEY, key TEXT, timestamp TEXT, accuracy TEXT, altitude TEXT, altitudeAccuracy TEXT, heading TEXT, latitude TEXT, longitude TEXT, speed TEXT);`;
+      await db.execAsync(sql);
     } catch (error) {
       console.error("create table error:", error);
     }
   }
 
-  /**
-   * 走行履歴データを登録する
-   */
   async function insert(obj: LocationObject) {
-    console.log("--- insert --- key=" + curLocation.tableName);
-
-    const sql = "INSERT INTO dev_table_"
-      .concat("", curLocation.tableName)
-      .concat(
-        "",
-        " (key, timestamp, accuracy, altitude, altitudeAccuracy, heading, latitude, longitude, speed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
-      );
+    if (!isValidTableKey(curLocation.tableName)) return;
+    const sql = `INSERT INTO dev_table_${curLocation.tableName} (key, timestamp, accuracy, altitude, altitudeAccuracy, heading, latitude, longitude, speed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`;
     const statement = await db.prepareAsync(sql);
     try {
       const result = await statement.executeAsync([
@@ -114,29 +86,19 @@ export default function TabOneScreen() {
     }
   }
 
-  /**
-   * サマリテーブルを作成する
-   */
   async function createTableSummary() {
     try {
-      const result = await db.execAsync(
+      await db.execAsync(
         "CREATE TABLE IF NOT EXISTS dev_table_summary (id INTEGER PRIMARY KEY, name TEXT, total_time TEXT, total_dist TEXT);"
       );
-
-      console.log("create table summary success", result);
     } catch (error) {
       console.error("create table summary error:", error);
     }
   }
 
-  /**
-   * サマリデータを登録する
-   */
   async function insertSummary() {
-    //console.log("insert summary 走行時間; ", curLocation.totalTime);
-    //console.log("insert summary 走行距離; ", curLocation.totalDistance);
-
-    const tableName = "dev_table_".concat("", curLocation.tableName);
+    if (!isValidTableKey(curLocation.tableName)) return;
+    const tableName = `dev_table_${curLocation.tableName}`;
     const statement = await db.prepareAsync(
       "INSERT INTO dev_table_summary (name, total_time, total_dist) VALUES (?,?,?);"
     );
@@ -146,7 +108,6 @@ export default function TabOneScreen() {
         curLocation.totalTime,
         curLocation.totalDistance,
       ]);
-      // console.log("insert summary success", result);
     } finally {
       await statement.finalizeAsync();
     }
@@ -168,9 +129,7 @@ export default function TabOneScreen() {
     const subscription = await Location.watchPositionAsync(
       LocationSetting,
       (loc) => {
-        //console.log("--- watchPositionAsync ---");
-        // 現在地を更新
-        dispatch({
+          dispatch({
           type: "UPDATE_LOCATE",
           locObj: loc,
         });
@@ -178,7 +137,6 @@ export default function TabOneScreen() {
         insert(loc);
       }
     );
-    // console.log("location start: " + JSON.stringify(subscription));
     setLocation(subscription);
   };
 
@@ -193,7 +151,6 @@ export default function TabOneScreen() {
       //alert("計測を終了します");
       if (location) {
         location.remove();
-        console.log("location stop");
       }
 
       // サマリテーブル作成
@@ -211,10 +168,7 @@ export default function TabOneScreen() {
       return;
     }
 
-    // テーブル名になるキーを生成
     const genKey = generateKey();
-    console.log("genKey=" + genKey);
-    // setKey(genKey);
 
     // 計測開始
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -239,100 +193,155 @@ export default function TabOneScreen() {
     });
   };
 
+  const CARD_BG = "#1C1C1E";
+  const CARD_BORDER = "#2C2C2E";
+  const LABEL_COLOR = "#8E8E93";
+  const isRunning = curLocation.startFlag;
+
   return (
-    <YStack flex={1} borderWidth={2} borderColor="$color" padding="$2">
-      {/* 速度 */}
-      <YStack width="100%" height="30%" backgroundColor="pink" padding="$2">
-        <SizableText size="$9">速度(km/h)</SizableText>
-        <YStack marginTop="auto" marginLeft="auto">
-          <SizableText size="$14">
-            {chgSpeed(curLocation.speed).toFixed(2)}
+    <YStack flex={1} backgroundColor="#0D0D0F" padding="$3" gap="$2">
+      {/* 速度 - ヒーローメトリック */}
+      <YStack
+        backgroundColor={CARD_BG}
+        borderRadius="$5"
+        borderWidth={1}
+        borderColor={CARD_BORDER}
+        padding="$4"
+        height="32%"
+        justifyContent="space-between"
+      >
+        <SizableText size="$3" color={LABEL_COLOR} letterSpacing={1.5}>
+          現在速度 (km/h)
+        </SizableText>
+        <YStack alignItems="flex-end">
+          <SizableText size="$11" color="#39FF14" fontWeight="900">
+            {chgSpeed(curLocation.speed).toFixed(1)}
           </SizableText>
         </YStack>
       </YStack>
-      {/* 平均速度・最高速度 */}
-      <XStack flex={1} borderRadius="$4">
-        <YStack width="50%" backgroundColor="orange" padding="$2">
-          <SizableText size="$7">平均速度(km/h)</SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
+
+      {/* 6メトリックグリッド */}
+      <XStack flex={1} gap="$2">
+        {/* 左列 */}
+        <YStack flex={1} gap="$2">
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>平均速度 (km/h)</SizableText>
+            <SizableText size="$7" color="#00D4FF" fontWeight="800" textAlign="right" numberOfLines={1}>
               {curLocation.avgSpeedCnt > 0
-                ? chgSpeed(
-                    curLocation.avgSpeed / curLocation.avgSpeedCnt
-                  ).toFixed(2)
-                : "0.00"}
+                ? chgSpeed(curLocation.avgSpeed / curLocation.avgSpeedCnt).toFixed(1)
+                : "0.0"}
             </SizableText>
           </YStack>
-        </YStack>
-        <YStack width="50%" backgroundColor="#cc33ff" padding="$2">
-          <SizableText size="$7">最高速度(km/h)</SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
-              {chgSpeed(curLocation.maxSpeed).toFixed(2)}
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>速度 計算値 (km/h)</SizableText>
+            <SizableText size="$7" color="#A8FF3E" fontWeight="800" textAlign="right" numberOfLines={1}>
+              {chgSpeed(curLocation.calcSpeed).toFixed(1)}
             </SizableText>
           </YStack>
-        </YStack>
-      </XStack>
-      {/* 高度・速度（計算値） */}
-      <XStack flex={1} borderRadius="$4">
-        <YStack width="50%" backgroundColor="blue" padding="$2">
-          <SizableText size="$7">速度（計算値）</SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
-              {chgSpeed(curLocation.calcSpeed).toFixed(2)}
-            </SizableText>
-          </YStack>
-        </YStack>
-        <YStack width="50%" backgroundColor="skyblue" padding="$2">
-          <SizableText size="$7">高度(m)</SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
-              {curLocation.altitude.toFixed(2)}
-            </SizableText>
-          </YStack>
-        </YStack>
-      </XStack>
-      {/* 走行時間・走行距離 */}
-      <XStack flex={1}>
-        <YStack width="50%" backgroundColor="#72BAA7" padding="$2">
-          <SizableText size="$7">走行時間</SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>走行時間</SizableText>
+            <SizableText size="$7" color="white" fontWeight="800" textAlign="right" numberOfLines={1}>
               {dispTimeSpan(curLocation.totalTime)}
             </SizableText>
           </YStack>
         </YStack>
-        <YStack width="50%" backgroundColor="yellow" padding="$2">
-          <SizableText size="$7">走行距離(km)</SizableText>
-          <SizableText size="$7"></SizableText>
-          <YStack marginTop="auto" marginLeft="auto" paddingBottom="$2">
-            <SizableText size="$9">
+
+        {/* 右列 */}
+        <YStack flex={1} gap="$2">
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>最高速度 (km/h)</SizableText>
+            <SizableText size="$7" color="#FF6B35" fontWeight="800" textAlign="right" numberOfLines={1}>
+              {chgSpeed(curLocation.maxSpeed).toFixed(1)}
+            </SizableText>
+          </YStack>
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>高度 (m)</SizableText>
+            <SizableText size="$7" color="#BF5AF2" fontWeight="800" textAlign="right" numberOfLines={1}>
+              {curLocation.altitude.toFixed(1)}
+            </SizableText>
+          </YStack>
+          <YStack
+            flex={1}
+            backgroundColor={CARD_BG}
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor={CARD_BORDER}
+            padding="$3"
+            justifyContent="space-between"
+          >
+            <SizableText size="$2" color={LABEL_COLOR}>走行距離 (km)</SizableText>
+            <SizableText size="$7" color="white" fontWeight="800" textAlign="right" numberOfLines={1}>
               {(curLocation.totalDistance / 1000).toFixed(2)}
             </SizableText>
           </YStack>
         </YStack>
       </XStack>
+
       {/* スタート／ストップボタン */}
-      <YStack width="100%" height="20%">
-        <Button
-          width="100%"
-          height="100%"
-          size="$2"
-          backgroundColor="lime"
-          icon={
-            !curLocation.startFlag ? (
-              <PlayCircle size="$5" />
-            ) : (
-              <StopCircle size="$5" />
-            )
-          }
-          onPress={() => getMyLocation()}
+      <Button
+        width="100%"
+        height={72}
+        borderRadius="$6"
+        backgroundColor={isRunning ? "#FF3B30" : "#39FF14"}
+        pressStyle={{ opacity: 0.85 }}
+        icon={
+          isRunning ? (
+            <StopCircle size="$4" color="white" />
+          ) : (
+            <PlayCircle size="$4" color="#0D0D0F" />
+          )
+        }
+        onPress={() => getMyLocation()}
+      >
+        <SizableText
+          size="$7"
+          fontWeight="900"
+          color={isRunning ? "white" : "#0D0D0F"}
+          letterSpacing={2}
         >
-          <SizableText size="$9">
-            {!curLocation.startFlag ? "スタート" : "ストップ"}
-          </SizableText>
-        </Button>
-      </YStack>
+          {isRunning ? "ストップ" : "スタート"}
+        </SizableText>
+      </Button>
     </YStack>
   );
 }

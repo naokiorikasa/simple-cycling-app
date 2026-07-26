@@ -1,4 +1,4 @@
-import { useSQLiteContext, type SQLiteDatabase } from "expo-sqlite/next";
+import { useSQLiteContext } from "expo-sqlite/next";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { ChevronRight } from "@tamagui/lucide-icons";
@@ -8,15 +8,16 @@ import { dispTimeSpan } from "@/utils/util";
 import { useLocationState } from "@/contexts/LocationContext";
 import { Text, View } from "@/components/Themed";
 
+type SummaryRow = { name: string; total_time: string; total_dist: string };
+
 export default function TabTwoScreen() {
   const db = useSQLiteContext();
-  const [tables, setTables] = useState<unknown[]>([]);
+  const [tables, setTables] = useState<SummaryRow[]>([]);
   const curLocation = useLocationState();
   const router = useRouter();
 
   useEffect(() => {
     getSummary();
-    console.log("TabTwoScreen useEffect");
   }, [curLocation.startFlag]);
 
   /**
@@ -27,17 +28,10 @@ export default function TabTwoScreen() {
       await db.execAsync(
         "CREATE TABLE IF NOT EXISTS dev_table_summary (id INTEGER PRIMARY KEY, name TEXT, total_time TEXT, total_dist TEXT);"
       );
-      const allRows = await db.getAllAsync(
+      const allRows = await db.getAllAsync<SummaryRow>(
         "SELECT name, total_time, total_dist FROM dev_table_summary;"
       );
       setTables(allRows);
-      console.log("select item.length = ", allRows.length);
-      console.log("select item => ", JSON.stringify(allRows));
-      for (const row of allRows) {
-        console.log((row as { name: string }).name);
-      }
-
-      console.log("select success");
     } catch (error) {
       console.error("select error:", error);
     }
@@ -60,33 +54,14 @@ export default function TabTwoScreen() {
                   <ListItem
                     hoverTheme
                     pressTheme
-                    title={(item as { name: string }).name}
-                    subTitle={"走行時間："
-                      .concat(
-                        " ",
-                        dispTimeSpan(
-                          Number((item as { total_time: string }).total_time)
-                        )
-                      )
-                      .concat(
-                        "　／　走行距離：",
-                        (
-                          Number((item as { total_dist: string }).total_dist) /
-                          1000
-                        ).toFixed(2)
-                      )}
+                    title={item.name}
+                    subTitle={`走行時間： ${dispTimeSpan(Number(item.total_time))}　／　走行距離：${(Number(item.total_dist) / 1000).toFixed(2)}`}
                     iconAfter={ChevronRight}
                     key={index}
                     onPress={() => {
-                      // console.log(
-                      //   "年月日時分：",
-                      //   (item as { name: string }).name
-                      // );
                       router.push({
-                        pathname: `detail-stack-screen`,
-                        params: {
-                          __devTableName: (item as { name: string }).name,
-                        },
+                        pathname: `/detail-stack-screen`,
+                        params: { __devTableName: item.name },
                       });
                     }}
                   />

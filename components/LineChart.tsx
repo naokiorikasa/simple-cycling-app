@@ -43,95 +43,63 @@ export default function ScrollLineChart({
   barData: number[];
 }) {
   const svgRef = useRef<any>(null);
-  useEffect(() => {
-    const option = {
-      tooltip: {
-        trigger: "axis",
-        position: function (pt: any) {
-          return [pt[0], "10%"];
-        },
-      },
-      // title: {
-      //   left: "center",
-      //   text: "Large Area Chart",
-      // },
-      // toolbox: {
-      //   feature: {
-      //     dataZoom: {
-      //       yAxisIndex: "none",
-      //     },
-      //     restore: {},
-      //     saveAsImage: {},
-      //   },
-      // },
-      xAxis: {
-        type: "category",
-        boundaryGap: false,
-        data: labels,
-      },
-      yAxis: {
-        type: "value",
-        boundaryGap: [0, "100%"],
-      },
-      dataZoom: [
-        {
-          type: "inside",
-          start: 0,
-          end: 10,
-        },
-        {
-          start: 0,
-          end: 10,
-        },
-      ],
-      series: [
-        {
-          name: "Fake Data",
-          type: "line",
-          symbol: "none",
-          sampling: "lttb",
-          itemStyle: {
-            color: "rgb(255, 70, 131)",
-          },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              {
-                offset: 0,
-                color: "rgb(255, 158, 68)",
-              },
-              {
-                offset: 1,
-                color: "rgb(255, 70, 131)",
-              },
-            ]),
-          },
-          data: datasets,
-        },
-        // {
-        //   realtimeSort: true,
-        //   name: "X",
-        //   type: "bar",
-        //   data: barData,
-        //   label: {
-        //     show: true,
-        //     position: "right",
-        //     valueAnimation: true,
-        //   },
-        // },
-      ],
-    };
+  const chartRef = useRef<any>(null);
 
-    let chart: any;
+  useEffect(() => {
     if (svgRef.current) {
-      chart = echarts.init(svgRef.current, "light", {
+      chartRef.current = echarts.init(svgRef.current, "light", {
         renderer: "svg",
         width: E_WIDTH,
         height: E_HEIGHT,
       });
-      chart.setOption(option);
+      chartRef.current.setOption({
+        tooltip: {
+          trigger: "axis",
+          position: function (pt: any) {
+            return [pt[0], "10%"];
+          },
+        },
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: [],
+        },
+        yAxis: {
+          type: "value",
+          boundaryGap: [0, "100%"],
+        },
+        dataZoom: [
+          { type: "inside", start: 0, end: 10 },
+          { start: 0, end: 10 },
+        ],
+        series: [
+          {
+            name: "速度",
+            type: "line",
+            symbol: "none",
+            sampling: "lttb",
+            itemStyle: { color: "rgb(255, 70, 131)" },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: "rgb(255, 158, 68)" },
+                { offset: 1, color: "rgb(255, 70, 131)" },
+              ]),
+            },
+            data: [],
+          },
+        ],
+      });
     }
-    return () => chart?.dispose();
+    return () => chartRef.current?.dispose();
   }, []);
+
+  useEffect(() => {
+    if (!chartRef.current) return;
+    chartRef.current.setOption({
+      xAxis: { data: labels },
+      series: [{ data: datasets }],
+    });
+  }, [labels, datasets, barData]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

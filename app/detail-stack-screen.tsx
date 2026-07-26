@@ -1,18 +1,20 @@
-import { useSQLiteContext, type SQLiteDatabase } from "expo-sqlite/next";
+import { useSQLiteContext } from "expo-sqlite/next";
 import React, { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { Platform, StyleSheet } from "react-native";
 import { Text, View } from "@/components/Themed";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { getDate, chgSpeed } from "@/utils/util";
 import ScrollLineChart from "@/components/LineChart";
 
+type LocationRow = { timestamp: string; speed: number };
+
+function isValidTableName(name: string): boolean {
+  return /^dev_table_\d{14}$/.test(name);
+}
+
 export default function DetailStackScreen() {
-  const router = useRouter();
-  // const params = useLocalSearchParams();
-  // const { __devTableName } = params;
   const { __devTableName } = useLocalSearchParams<{ __devTableName: string }>();
-  // SQLite Object
   const db = useSQLiteContext();
   // 走行データ時刻
   const [labels, setLabels] = useState<string[]>([]);
@@ -20,12 +22,7 @@ export default function DetailStackScreen() {
   const [datasets, setDatasets] = useState<number[]>([]);
   // Barデータ
   const [barData, setBarData] = useState<number[]>([]);
-  // データセット完了フラグ
   const [finished, setFinished] = useState<boolean>(false);
-
-  let tim: string[] = [];
-  let spd: number[] = [];
-  let bar: number[] = [];
 
   /**
    * 画面表示に一度だけ呼び出される処理
@@ -34,44 +31,28 @@ export default function DetailStackScreen() {
     getData();
   }, []);
 
-  /**
-   * 走行履歴データを取得する
-   */
   async function getData() {
+    if (typeof __devTableName === "undefined") return;
+    if (!isValidTableName(__devTableName)) {
+      console.error("Invalid table name:", __devTableName);
+      return;
+    }
     try {
-      if (typeof __devTableName === "undefined") {
-        return;
-      }
-
-      const sql = "SELECT * FROM ".concat("", __devTableName);
-
-      const allRows = await db.getAllAsync(sql);
-
-      for (var i = 0; i < 10; ++i) {
-        if (Math.random() > 0.9) {
-          bar.push(Math.round(Math.random() * 2000));
-        } else {
-          bar.push(Math.round(Math.random() * 200));
-        }
-      }
-
+      const allRows = await db.getAllAsync(`SELECT * FROM ${__devTableName}`);
+      const tim: string[] = [];
+      const spd: number[] = [];
+      const bar: number[] = Array.from({ length: 10 }, () =>
+        Math.round(Math.random() * (Math.random() > 0.9 ? 2000 : 200))
+      );
       for (const row of allRows) {
-        // 横軸ラベル（時刻）
-        tim.push(
-          getDate(parseInt((row as { timestamp: string }).timestamp, 10)).slice(
-            -8
-          )
-        );
-        // ライン要素（測度）
-        spd.push(chgSpeed((row as { speed: number }).speed));
+        const r = row as LocationRow;
+        tim.push(getDate(parseInt(r.timestamp, 10)).slice(-8));
+        spd.push(chgSpeed(r.speed));
       }
-      await setLabels(tim);
-      await setDatasets(spd);
-      await setBarData(bar);
-
+      setLabels(tim);
+      setDatasets(spd);
+      setBarData(bar);
       setFinished(true);
-
-      console.log("select success");
     } catch (error) {
       console.error("select error:", error);
     }

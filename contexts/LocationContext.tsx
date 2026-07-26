@@ -129,14 +129,11 @@ function locateReducer(
     case "INITIALIZE":
       return initObj;
     case "START_FLAG":
-      // return state.filter((todo) => todo.id !== action.id);
-      console.log("開始フラグ: ", !state.startFlag ? "START" : "END");
       return {
         ...state,
         startFlag: true,
       };
     case "SET_TABLE_NAME":
-      console.log("テーブル名（KEY）: ", action.tableName);
       return {
         ...state,
         tableName: action.tableName,
@@ -156,7 +153,7 @@ const getTimeSpan = (prevTime: number, curTime: number) => {
   // console.log("getTimeSpan prevTime: ", prevTime, dispDate(prevTime));
   // console.log("getTimeSpan curTime: ", curTime, dispDate(curTime));
   // 1つ前のチェック
-  if (prevTime == 0) {
+  if (prevTime === 0) {
     // console.log("getTimeSpan 1つ前が未設定");
     return 0;
   }
@@ -184,40 +181,6 @@ const getTimeSpan = (prevTime: number, curTime: number) => {
  */
 const dispDate = (unixtime: number) => {
   let dateTime = new Date(unixtime);
-
-  // .toString()や.toLocaleDateString()、.toLocaleTimeStringでうまくいく
-  // 以下、unixtime = 1567566215 でのサンプル
-  // console.log(dateTime.toString()); // => Wed Sep 04 2019 12:03:35 GMT+0900 (日本標準時)
-  // console.log(dateTime.toLocaleDateString()); // => 2019/9/4
-  // console.log(dateTime.toLocaleDateString("ja-JP").slice(5)); // => 9/4
-  // console.log(dateTime.toLocaleTimeString()); // => 12:03:35
-  // console.log(dateTime.toLocaleTimeString("ja-JP")); // => 12:03:35
-  console.log(
-    dateTime.getFullYear() +
-      "/" +
-      ("0" + (dateTime.getMonth() + 1)).slice(-2) +
-      "/" +
-      ("0" + dateTime.getDate()).slice(-2) +
-      " " +
-      ("0" + dateTime.getHours()).slice(-2) +
-      ":" +
-      ("0" + dateTime.getMinutes()).slice(-2) +
-      ":" +
-      ("0" + dateTime.getSeconds()).slice(-2) +
-      "." +
-      dateTime.getMilliseconds()
-  );
-  // const yyyymmdd = new Intl.DateTimeFormat(undefined, {
-  //   year: "numeric",
-  //   month: "2-digit",
-  //   day: "2-digit",
-  //   hour: "2-digit",
-  //   minute: "2-digit",
-  //   second: "2-digit",
-  //   fractionalSecondDigits: 3,
-  // });
-  // console.log(yyyymmdd.format(new Date()));
-
   return dateTime
     .toLocaleDateString("ja-JP", {
       year: "numeric",
@@ -242,7 +205,7 @@ function hubeny(lat1: number, lng1: number, lat2: number, lng2: number) {
   // console.log("hubeny lat2: ", lat2);
   // console.log("hubeny lng2: ", lng2);
   // 1つ前のチェック
-  if (lat1 == 0 || lng1 == 0) {
+  if (lat1 === 0 || lng1 === 0) {
     // console.log("hubeny 1つ前が未設定");
     return 0;
   }
