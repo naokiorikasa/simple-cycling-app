@@ -1,3 +1,0 @@
---- xcodebuild: WARNING: Using the first of multiple matching destinations:
-{ platform:iOS Simulator, arch:arm64, id:809AC62D-2A3B-4A47-89ED-C2AFDD8BCB34, OS:18.1, name:iPhone 12 mini }
-{ platform:iOS Simulator, arch:x86_64, id:809AC62D-2A3B-4A47-89ED-C2AFDD8BCB34, OS:18.1, name:iPhone 12 mini }
