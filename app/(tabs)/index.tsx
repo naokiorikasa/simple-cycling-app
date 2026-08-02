@@ -213,7 +213,7 @@ export default function TabOneScreen() {
         <SizableText size="$3" color={LABEL_COLOR} letterSpacing={1.5}>
           現在速度 (km/h)
         </SizableText>
-        <YStack alignItems="flex-end">
+        <YStack alignItems="center">
           <SizableText size="$11" color="#39FF14" fontWeight="900">
             {chgSpeed(curLocation.speed).toFixed(1)}
           </SizableText>
