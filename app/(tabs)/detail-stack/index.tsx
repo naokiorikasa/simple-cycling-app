@@ -30,10 +30,10 @@ export default function TabTwoScreen() {
   async function getSummary() {
     try {
       await db.execAsync(
-        "CREATE TABLE IF NOT EXISTS dev_table_summary (id INTEGER PRIMARY KEY, name TEXT, total_time TEXT, total_dist TEXT);"
+        "CREATE TABLE IF NOT EXISTS dev_table_summary (id INTEGER PRIMARY KEY, name TEXT, total_time TEXT, total_dist TEXT);",
       );
       const allRows = await db.getAllAsync<SummaryRow>(
-        "SELECT name, total_time, total_dist FROM dev_table_summary ORDER BY id DESC;"
+        "SELECT name, total_time, total_dist FROM dev_table_summary ORDER BY id DESC;",
       );
       setTables(allRows);
     } catch (error) {
@@ -53,14 +53,15 @@ export default function TabTwoScreen() {
             const { date, time } = parseName(item.name);
             return (
               <TouchableOpacity
+                disabled={true}
                 key={index}
                 activeOpacity={0.7}
-                onPress={() =>
+                onPress={() => {
                   router.push({
                     pathname: `/detail-stack-screen`,
                     params: { __devTableName: item.name },
-                  })
-                }
+                  });
+                }}
               >
                 <YStack
                   backgroundColor={CARD_BG}
@@ -80,7 +81,8 @@ export default function TabTwoScreen() {
                         {time}
                       </SizableText>
                     </XStack>
-                    <ChevronRight size="$1" color={LABEL_COLOR} />
+                    {/* 右矢印ボタンを隠す */}
+                    {/*<ChevronRight size="$1" color={LABEL_COLOR} />*/}
                   </XStack>
 
                   {/* メトリクス */}
